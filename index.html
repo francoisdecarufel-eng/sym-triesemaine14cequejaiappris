@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atelier de Symétrie — 10 Défis sur Quadrillage</title>
+    <!-- Chargement de Tailwind CSS pour une mise en page fluide et adaptative -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chargement de Tone.js pour la synthèse sonore de la sonnette sans fichier externe -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Police conviviale et lisible pour les élèves -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        /* Configuration typographique et prévention du défilement accidentel lors du tracé tactile */
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #f0f4ff 0%, #e0e7ff 50%, #f8fafc 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Style du canevas interactif : bloque le scroll tactile sur la grille pour un dessin fluide */
+        #symmetryCanvas {
+            touch-action: none;
+            cursor: crosshair;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Effet 3D tactile sur les boutons d'outils */
+        .btn-tactile {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 rgba(15, 23, 42, 0.14);
+        }
+        .btn-tactile:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.14);
+        }
+
+        /* Voyant lumineux (Lumière verte de réussite) */
+        .status-lamp {
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .status-lamp-idle {
+            background: radial-gradient(circle at 35% 35%, #fef08a, #eab308 65%, #a16207 100%);
+            box-shadow: 0 0 10px rgba(234, 179, 8, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.7);
+        }
+        .status-lamp-green {
+            background: radial-gradient(circle at 35% 35%, #86efac, #22c55e 55%, #15803d 100%);
+            box-shadow:
+                0 0 22px #22c55e,
+                0 0 45px rgba(34, 197, 94, 0.75),
+                inset 0 2px 6px rgba(255, 255, 255, 0.9);
+            animation: greenPulse 1.4s infinite ease-in-out;
+        }
+
+        @keyframes greenPulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 20px #22c55e, 0 0 40px rgba(34, 197, 94, 0.75), inset 0 2px 6px rgba(255, 255, 255, 0.9);
+            }
+            50% {
+                transform: scale(1.12);
+                box-shadow: 0 0 30px #4ade80, 0 0 60px rgba(34, 197, 94, 0.95), inset 0 2px 8px rgba(255, 255, 255, 1);
+            }
+        }
+
+        /* Animation de secousse de la cloche lors de la sonnette */
+        @keyframes bellRing {
+            0%, 100% { transform: rotate(0deg); }
+            15% { transform: rotate(18deg); }
+            30% { transform: rotate(-16deg); }
+            45% { transform: rotate(12deg); }
+            60% { transform: rotate(-10deg); }
+            75% { transform: rotate(6deg); }
+        }
+        .animate-bell {
+            animation: bellRing 0.85s ease-in-out;
+            transform-origin: top center;
+        }
+
+        /* Barre de défilement discrète pour le sélecteur de niveaux sur mobile */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-2 sm:p-4 md:p-6">
+
+    <!-- EN-TÊTE : Titre, Voyant Lumière Verte & Sonnette, Compteur de réussite -->
+    <header class="w-full max-w-5xl bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-indigo-100 p-3 sm:p-4 mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <!-- Identité de l'activité -->
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-500 text-white flex items-center justify-center shadow-md shrink-0">
+                    <!-- Icône de symétrie SVG -->
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="3" x2="12" y2="21" stroke="#fca5a5" stroke-dasharray="2 2"/>
+                        <polygon points="9 6 4 12 9 18 9 6" fill="currentColor" fill-opacity="0.3"/>
+                        <polygon points="15 6 20 12 15 18 15 6"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
+                        Atelier de Symétrie
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-500 font-semibold">
+                        Reproduis chaque figure de l'autre côté de l'axe rouge
+                    </p>
+                </div>
+            </div>
+
+            <!-- BOÎTIER LUMIÈRE VERTE & SONNETTE -->
+            <div id="statusBox" class="flex items-center gap-3 px-3.5 py-2 rounded-2xl border-2 border-slate-200 bg-slate-50 transition-all duration-300">
+                <!-- Voyant lumineux -->
+                <div class="relative flex items-center justify-center">
+                    <div id="greenLightLamp" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full status-lamp status-lamp-idle border-2 border-white"></div>
+                </div>
+                <!-- Texte d'état -->
+                <div class="pr-1">
+                    <div id="statusTitle" class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-700">
+                        En cours...
+                    </div>
+                    <div id="statusSubtitle" class="text-xs font-bold text-slate-500">
+                        <span id="matchedCount">0</span> / <span id="totalCount">0</span> tracés justes
+                    </div>
+                </div>
+                <!-- Bouton Sonnette / Audio -->
+                <button id="soundToggleBtn" type="button" title="Activer ou couper le son de la sonnette"
+                    class="ml-1 p-2 rounded-xl bg-white border border-slate-200 hover:bg-indigo-50 text-indigo-600 transition flex items-center gap-1 shadow-sm">
+                    <svg id="bellIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    </svg>
+                    <span id="soundLabel" class="text-xs font-bold hidden sm:inline">Son</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- SÉLECTEUR DES 10 IMAGES (NIVEAUX) -->
+        <div class="mt-3 pt-3 border-t border-slate-100">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                    Choisis une image (<span id="completedLevelsBadge">0</span>/10 réussies)
+                </span>
+                <span id="currentLevelTitleBadge" class="text-xs sm:text-sm font-extrabold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+                    1. La Fusée
+                </span>
+            </div>
+            <div id="levelSelector" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1">
+                <!-- Généré dynamiquement par JavaScript pour les 10 niveaux -->
+            </div>
+        </div>
+    </header>
+
+    <!-- ZONE PRINCIPALE : Quadrillage Interactif + Panneau d'outils -->
+    <main class="w-full max-w-5xl flex-1 flex flex-col lg:flex-row gap-3 sm:gap-4 items-stretch">
+
+        <!-- CARTE DU QUADRILLAGE -->
+        <section class="flex-1 bg-white rounded-2xl shadow-xl border border-indigo-100 p-2.5 sm:p-4 flex flex-col items-center justify-center relative overflow-hidden">
+            <!-- Bandeau de légende au-dessus de la grille -->
+            <div class="w-full flex items-center justify-between text-xs sm:text-sm font-bold mb-2 px-1">
+                <span class="flex items-center gap-1.5 text-indigo-900 bg-indigo-50 px-2.5 py-1 rounded-lg">
+                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-800 inline-block"></span>
+                    Modèle
+                </span>
+                <span class="flex items-center gap-1.5 text-red-600 bg-red-50 px-2.5 py-1 rounded-lg border border-red-100">
+                    <span class="w-0.5 h-3.5 bg-red-500 inline-block"></span>
+                    Axe de symétrie
+                </span>
+                <span class="flex items-center gap-1.5 text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+                    Ton tracé
+                </span>
+            </div>
+
+            <!-- Conteneur responsive du Canvas maintenant exactement le ratio 14 colonnes x 12 lignes -->
+            <div id="canvasWrapper" class="w-full max-w-[660px] aspect-[14/12] relative rounded-xl overflow-hidden border-2 border-slate-300 bg-white shadow-inner">
+                <canvas id="symmetryCanvas"></canvas>
+
+                <!-- BANNIÈRE DE FÉLICITATIONS SUPERPOSÉE (apparaît à 100% de réussite) -->
+                <div id="victoryBanner" class="hidden absolute inset-x-3 bottom-3 sm:inset-x-6 sm:bottom-5 bg-white/95 backdrop-blur-md border-2 border-emerald-500 rounded-2xl p-3 sm:p-4 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-3 transition-all">
+                    <div class="flex items-center gap-3 text-center sm:text-left">
+                        <div class="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-md">
+                            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="text-base sm:text-lg font-black text-emerald-700">
+                                Lumière verte ! Symétrie parfaite !
+                            </h2>
+                            <p id="victoryMessage" class="text-xs sm:text-sm font-semibold text-slate-600">
+                                Bravo, tu as reproduit chaque détail avec précision.
+                            </p>
+                        </div>
+                    </div>
+                    <button id="nextLevelBtn" type="button"
+                        class="btn-tactile w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 shrink-0">
+                        <span>Image suivante</span>
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Indicateur contextuel sous la grille -->
+            <p id="helperTip" class="mt-2.5 text-xs sm:text-sm text-center font-semibold text-slate-600 px-2">
+                Choisis <strong class="text-indigo-600">Trait droit</strong> ou <strong class="text-amber-600">Courbe</strong>, puis glisse d'un nœud du quadrillage à un autre.
+            </p>
+        </section>
+
+        <!-- PANNEAU LATÉRAL DES OUTILS -->
+        <aside class="w-full lg:w-72 bg-white rounded-2xl shadow-xl border border-indigo-100 p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+            <div class="space-y-3">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                    Outils de tracé
+                </h2>
+
+                <!-- Boutons d'outils principaux : Trait, Courbe, Gomme -->
+                <div class="grid grid-cols-3 lg:grid-cols-1 gap-2">
+                    <!-- Outil Trait droit -->
+                    <button id="toolLineBtn" type="button"
+                        class="btn-tactile p-2.5 sm:p-3 rounded-xl border-2 border-indigo-600 bg-indigo-600 text-white font-extrabold text-xs sm:text-sm flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:gap-3">
+                        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+                            <line x1="5" y1="19" x2="19" y2="5"></line>
+                            <circle cx="5" cy="19" r="2" fill="currentColor"></circle>
+                            <circle cx="19" cy="5" r="2" fill="currentColor"></circle>
+                        </svg>
+                        <div class="text-center lg:text-left">
+                            <div>Trait droit</div>
+                            <div class="hidden lg:block text-[11px] font-semibold opacity-85">Segment entre 2 points</div>
+                        </div>
+                    </button>
+
+                    <!-- Outil Courbe -->
+                    <button id="toolCurveBtn" type="button"
+                        class="btn-tactile p-2.5 sm:p-3 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-amber-50 text-slate-700 font-extrabold text-xs sm:text-sm flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:gap-3">
+                        <svg class="w-5 h-5 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+                            <path d="M4 18 C 4 6, 20 6, 20 18"></path>
+                            <circle cx="4" cy="18" r="2" fill="currentColor"></circle>
+                            <circle cx="20" cy="18" r="2" fill="currentColor"></circle>
+                        </svg>
+                        <div class="text-center lg:text-left">
+                            <div>Courbe</div>
+                            <div class="hidden lg:block text-[11px] font-semibold text-slate-500">Arc courbé sur la grille</div>
+                        </div>
+                    </button>
+
+                    <!-- Outil Gomme -->
+                    <button id="toolEraseBtn" type="button"
+                        class="btn-tactile p-2.5 sm:p-3 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-rose-50 text-slate-700 font-extrabold text-xs sm:text-sm flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:gap-3">
+                        <svg class="w-5 h-5 shrink-0 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path>
+                            <path d="M22 21H7"></path>
+                            <path d="m5 11 9 9"></path>
+                        </svg>
+                        <div class="text-center lg:text-left">
+                            <div>Gomme</div>
+                            <div class="hidden lg:block text-[11px] font-semibold text-slate-500">Efface un trait en entier</div>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- Actions rapides : Annuler, Indice, Tout effacer -->
+                <div class="pt-2 border-t border-slate-100 space-y-2">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                        Aide & Corrections
+                    </h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="undoBtn" type="button"
+                            class="btn-tactile p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 7v6h6"></path>
+                                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+                            </svg>
+                            <span>Annuler</span>
+                        </button>
+
+                        <button id="hintBtn" type="button"
+                            class="btn-tactile p-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path>
+                                <path d="M9 18h6"></path>
+                                <path d="M10 22h4"></path>
+                            </svg>
+                            <span>Indice</span>
+                        </button>
+                    </div>
+
+                    <!-- Bouton Réinitialiser avec confirmation intégrée (sans alert/confirm) -->
+                    <div id="resetContainer">
+                        <button id="resetAskBtn" type="button"
+                            class="w-full p-2 rounded-xl border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                            <span>Recommencer cette image</span>
+                        </button>
+                        <div id="resetConfirmBox" class="hidden flex items-center gap-1.5 bg-rose-50 p-1.5 rounded-xl border border-rose-200">
+                            <span class="text-xs font-bold text-rose-700 flex-1 pl-1">Tout effacer ?</span>
+                            <button id="resetYesBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-extrabold">Oui</button>
+                            <button id="resetNoBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white text-slate-600 text-xs font-bold border border-slate-200">Non</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Encart pédagogique expliquant comment tracer une courbe -->
+            <div class="bg-indigo-50/80 rounded-xl p-3 border border-indigo-100 text-xs text-indigo-950 space-y-1.5">
+                <div class="font-extrabold flex items-center gap-1.5 text-indigo-700">
+                    <span>💡 Astuce courbes & gomme :</span>
+                </div>
+                <p class="leading-relaxed font-medium text-slate-700">
+                    Avec <strong>Courbe</strong>, pose le curseur sur une cible dorée et commence à glisser : le tracé suit <strong>automatiquement la trajectoire parfaite</strong> ! Avec la <strong>Gomme</strong>, touche un trait pour l'effacer en entier.
+                </p>
+            </div>
+        </aside>
+    </main>
+
+    <script>
+        // --- PARAMÈTRES DU QUADRILLAGE ---
+        const GRID_HALF_COLS = 7;          // 7 colonnes à gauche (-7..0) et 7 à droite (0..+7)
+        const GRID_TOTAL_COLS = 14;        // Largeur totale : 14 carreaux
+        const GRID_ROWS = 12;              // Hauteur totale : 12 carreaux (0..12)
+        const MATCH_TOLERANCE = 0.38;      // Tolérance en unités de grille pour valider un tracé
+        const CURVE_SNAP_RADIUS = 1.45;    // Rayon de capture automatique pour ajuster une courbe
+        const ERASE_RADIUS = 0.42;         // Rayon de la gomme de précision (en carreaux)
+
+        // --- DÉFINITION DES 10 IMAGES SYMÉTRIQUES (MOITIÉ GAUCHE x <= 0) ---
+        // Conception équilibrée : majorité de segments droits et 0 à 3 courbes ciblées par figure.
+        const LEVELS = [
+            {
+                id: 1,
+                name: "La Fusée",
+                emoji: "🚀",
+                fillColor: "rgba(99, 102, 241, 0.14)",
+                strokes: [
+                    { type: "line", p1: [0, 1], p2: [-2, 4] },
+                    { type: "line", p1: [-2, 4], p2: [-2, 9] },
+                    { type: "line", p1: [-2, 7], p2: [-4, 10] },
+                    { type: "line", p1: [-4, 10], p2: [-2, 9] },
+                    { type: "line", p1: [-2, 9], p2: [-1, 11] },
+                    { type: "line", p1: [-1, 11], p2: [0, 11] },
+                    { type: "line", p1: [0, 5], p2: [-1, 6] },
+                    { type: "line", p1: [-1, 6], p2: [0, 7] }
+                ]
+            },
+            {
+                id: 2,
+                name: "Le Voilier",
+                emoji: "⛵",
+                fillColor: "rgba(14, 165, 233, 0.14)",
+                strokes: [
+                    { type: "curve", p1: [0, 1], p2: [-4, 7], c: [-3, 3] },
+                    { type: "line", p1: [-4, 7], p2: [0, 7] },
+                    { type: "line", p1: [-5, 8], p2: [0, 8] },
+                    { type: "line", p1: [-5, 8], p2: [-3, 10] },
+                    { type: "line", p1: [-3, 10], p2: [0, 10] },
+                    { type: "line", p1: [0, 11], p2: [-4, 11] }
+                ]
+            },
+            {
+                id: 3,
+                name: "La Couronne",
+                emoji: "👑",
+                fillColor: "rgba(234, 179, 8, 0.16)",
+                strokes: [
+                    { type: "line", p1: [0, 2], p2: [-2, 5] },
+                    { type: "line", p1: [-2, 5], p2: [-5, 3] },
+                    { type: "line", p1: [-5, 3], p2: [-4, 9] },
+                    { type: "line", p1: [-4, 9], p2: [0, 9] },
+                    { type: "line", p1: [-4, 8], p2: [0, 8] },
+                    { type: "curve", p1: [0, 7], p2: [-2, 7], c: [-1, 5] }
+                ]
+            },
+            {
+                id: 4,
+                name: "Le Cœur",
+                emoji: "❤️",
+                fillColor: "rgba(244, 63, 94, 0.14)",
+                strokes: [
+                    { type: "curve", p1: [0, 4], p2: [-3, 2], c: [-1, 2] },
+                    { type: "curve", p1: [-3, 2], p2: [-5, 5], c: [-5, 2] },
+                    { type: "line", p1: [-5, 5], p2: [-2, 8] },
+                    { type: "line", p1: [-2, 8], p2: [0, 10] }
+                ]
+            },
+            {
+                id: 5,
+                name: "Le Chaton",
+                emoji: "🐱",
+                fillColor: "rgba(249, 115, 22, 0.14)",
+                strokes: [
+                    { type: "line", p1: [0, 3], p2: [-2, 3] },
+                    { type: "line", p1: [-2, 3], p2: [-4, 1] },
+                    { type: "line", p1: [-4, 1], p2: [-4, 4] },
+                    { type: "curve", p1: [-4, 4], p2: [0, 10], c: [-6, 8] },
+                    { type: "curve", p1: [0, 7], p2: [-2, 8], c: [-1, 9] },
+                    { type: "line", p1: [-2, 5], p2: [-2, 6] },
+                    { type: "line", p1: [-3, 7], p2: [-6, 6] }
+                ]
+            },
+            {
+                id: 6,
+                name: "Le Champignon",
+                emoji: "🍄",
+                fillColor: "rgba(239, 68, 68, 0.14)",
+                strokes: [
+                    { type: "curve", p1: [0, 2], p2: [-4, 3], c: [-2, 2] },
+                    { type: "curve", p1: [-4, 3], p2: [-6, 6], c: [-6, 4] },
+                    { type: "line", p1: [-6, 6], p2: [-2, 6] },
+                    { type: "line", p1: [-2, 6], p2: [-2, 10] },
+                    { type: "line", p1: [-2, 10], p2: [0, 10] },
+                    { type: "line", p1: [-3, 4], p2: [-4, 5] }
+                ]
+            },
+            {
+                id: 7,
+                name: "Visage Émoji",
+                emoji: "😊",
+                fillColor: "rgba(250, 204, 21, 0.18)",
+                strokes: [
+                    { type: "curve", p1: [0, 1], p2: [-5, 6], c: [-5, 1] },
+                    { type: "curve", p1: [-5, 6], p2: [0, 11], c: [-5, 11] },
+                    { type: "line", p1: [-2, 4], p2: [-2, 5] },
+                    { type: "line", p1: [-3, 5], p2: [-2, 4] },
+                    { type: "curve", p1: [0, 9], p2: [-3, 7], c: [-2, 9] }
+                ]
+            },
+            {
+                id: 8,
+                name: "Le Papillon",
+                emoji: "🦋",
+                fillColor: "rgba(168, 85, 247, 0.15)",
+                strokes: [
+                    { type: "line", p1: [0, 2], p2: [-1, 3] },
+                    { type: "line", p1: [-1, 3], p2: [-2, 1] },
+                    { type: "line", p1: [-1, 3], p2: [-1, 9] },
+                    { type: "line", p1: [-1, 9], p2: [0, 10] },
+                    { type: "curve", p1: [-1, 4], p2: [-6, 3], c: [-4, 1] },
+                    { type: "curve", p1: [-6, 3], p2: [-1, 6], c: [-6, 6] },
+                    { type: "line", p1: [-1, 6], p2: [-5, 9] },
+                    { type: "line", p1: [-5, 9], p2: [-1, 8] }
+                ]
+            },
+            {
+                id: 9,
+                name: "La Fleur",
+                emoji: "🌸",
+                fillColor: "rgba(236, 72, 153, 0.14)",
+                axisDecor: [
+                    { type: "line", p1: [0, 7], p2: [0, 11], color: "#16a34a" }
+                ],
+                strokes: [
+                    { type: "line", p1: [0, 3], p2: [-1, 4] },
+                    { type: "line", p1: [-1, 4], p2: [0, 5] },
+                    { type: "line", p1: [0, 1], p2: [-3, 3] },
+                    { type: "line", p1: [-3, 3], p2: [-3, 5] },
+                    { type: "line", p1: [-3, 5], p2: [0, 7] },
+                    { type: "curve", p1: [0, 9], p2: [-4, 8], c: [-2, 7] },
+                    { type: "curve", p1: [-4, 8], p2: [0, 10], c: [-2, 10] }
+                ]
+            },
+            {
+                id: 10,
+                name: "Le Hibou",
+                emoji: "🦉",
+                fillColor: "rgba(20, 184, 166, 0.15)",
+                strokes: [
+                    { type: "line", p1: [0, 2], p2: [-3, 1] },
+                    { type: "line", p1: [-3, 1], p2: [-3, 3] },
+                    { type: "curve", p1: [-3, 3], p2: [-5, 8], c: [-6, 5] },
+                    { type: "curve", p1: [-5, 8], p2: [0, 11], c: [-3, 11] },
+                    { type: "line", p1: [-3, 4], p2: [-1, 4] },
+                    { type: "line", p1: [-2, 4], p2: [-2, 5] },
+                    { type: "line", p1: [0, 5], p2: [-1, 6] },
+                    { type: "line", p1: [-1, 6], p2: [0, 7] }
+                ]
+            }
+        ];
+
+        // --- ÉTAT GLOBAL DU JEU ---
+        const state = {
+            currentLevelIndex: 0,
+            currentTool: 'line',          // 'line' | 'curve' | 'erase'
+            soundEnabled: true,
+            completedLevels: new Set(),
+            // Tracés de l'élève pour le niveau actif :
+            // { type: 'line'|'curve', p1: [x,y], p2: [x,y], c?: [x,y], matchedIndex: number|null }
+            userStrokes: [],
+            history: [],                  // Historique pour la fonction Annuler (dessin + gomme)
+            // État d'interaction en cours sur le canevas
+            isDrawing: false,
+            isErasing: false,
+            eraseSnapshotSaved: false,
+            startGridPt: null,            // [gx, gy]
+            currentGridPt: null,          // [gx, gy]
+            rawPointerPt: null,           // [rawGx, rawGy] position continue actuelle du pointeur
+            rawPointerTrail: [],          // Points bruts en coordonnées grille pour ajuster la courbe
+            lockedCurveGuide: null,       // Courbe cible verrouillée dès le début du mouvement { p1, p2, c, progress }
+            hoverGridPt: null,            // [gx, gy] survolé à droite
+            eraserGridPt: null,           // [rawGx, rawGy] position continue de la gomme
+            hintTargetIdx: null,          // Index d'un tracé cible mis en évidence par l'indice
+            levelSolved: false,
+            particles: [],                // Particules festives lors de la réussite
+            animFrameId: null
+        };
+
+        // --- RÉFÉRENCES AUX ÉLÉMENTS DU DOM ---
+        const canvas = document.getElementById('symmetryCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasWrapper = document.getElementById('canvasWrapper');
+
+        const greenLightLamp = document.getElementById('greenLightLamp');
+        const statusBox = document.getElementById('statusBox');
+        const statusTitle = document.getElementById('statusTitle');
+        const statusSubtitle = document.getElementById('statusSubtitle');
+        const matchedCountEl = document.getElementById('matchedCount');
+        const totalCountEl = document.getElementById('totalCount');
+
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const bellIcon = document.getElementById('bellIcon');
+        const soundLabel = document.getElementById('soundLabel');
+
+        const levelSelector = document.getElementById('levelSelector');
+        const completedLevelsBadge = document.getElementById('completedLevelsBadge');
+        const currentLevelTitleBadge = document.getElementById('currentLevelTitleBadge');
+
+        const victoryBanner = document.getElementById('victoryBanner');
+        const victoryMessage = document.getElementById('victoryMessage');
+        const nextLevelBtn = document.getElementById('nextLevelBtn');
+        const helperTip = document.getElementById('helperTip');
+
+        const toolLineBtn = document.getElementById('toolLineBtn');
+        const toolCurveBtn = document.getElementById('toolCurveBtn');
+        const toolEraseBtn = document.getElementById('toolEraseBtn');
+        const undoBtn = document.getElementById('undoBtn');
+        const hintBtn = document.getElementById('hintBtn');
+
+        const resetAskBtn = document.getElementById('resetAskBtn');
+        const resetConfirmBox = document.getElementById('resetConfirmBox');
+        const resetYesBtn = document.getElementById('resetYesBtn');
+        const resetNoBtn = document.getElementById('resetNoBtn');
+
+        // --- MÉTRIQUES DE RENDU DU CANEVAS ---
+        let cellSize = 42;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        // --- SYNTHÉTISEUR SONORE (TONE.JS) POUR LA SONNETTE DE RÉUSSITE ---
+        let bellSynth = null;
+
+        async function ensureAudioReady() {
+            try {
+                if (typeof Tone === 'undefined') return;
+                if (Tone.context && Tone.context.state !== 'running') {
+                    await Tone.start();
+                }
+                if (!bellSynth) {
+                    bellSynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sine' },
+                        envelope: {
+                            attack: 0.01,
+                            decay: 0.45,
+                            sustain: 0.1,
+                            release: 1.4
+                        }
+                    }).toDestination();
+                    bellSynth.volume.value = -6;
+                }
+            } catch (err) {
+                console.warn("Audio non disponible :", err);
+            }
+        }
+
+        function playBellSound() {
+            // Animation visuelle de la cloche dans tous les cas
+            bellIcon.classList.remove('animate-bell');
+            void bellIcon.offsetWidth;
+            bellIcon.classList.add('animate-bell');
+
+            if (!state.soundEnabled) return;
+
+            ensureAudioReady().then(() => {
+                if (!bellSynth) return;
+                try {
+                    const now = Tone.now();
+                    // Sonnette claire et joyeuse (carillon ascendant + accord brillant)
+                    bellSynth.triggerAttackRelease("E6", "8n", now);
+                    bellSynth.triggerAttackRelease("G#6", "8n", now + 0.11);
+                    bellSynth.triggerAttackRelease("B6", "4n", now + 0.22);
+                    bellSynth.triggerAttackRelease(["E6", "B6", "E7"], "2n", now + 0.34);
+                } catch (err) {
+                    console.warn("Erreur lecture sonnette :", err);
+                }
+            });
+        }
+
+        // --- GESTION DU REDIMENSIONNEMENT ADAPTATIF DU CANEVAS ---
+        function resizeCanvas() {
+            const rect = canvasWrapper.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            const width = Math.max(280, rect.width);
+            const height = Math.max(240, rect.height);
+
+            canvas.width = Math.round(width * dpr);
+            canvas.height = Math.round(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            cellSize = Math.min(width / GRID_TOTAL_COLS, height / GRID_ROWS);
+            offsetX = (width - cellSize * GRID_TOTAL_COLS) / 2;
+            offsetY = (height - cellSize * GRID_ROWS) / 2;
+        }
+
+        // --- CONVERSIONS ENTRE COORDONNÉES GRILLE [-7..+7, 0..12] ET PIXELS ---
+        function gridToPixel([gx, gy]) {
+            const px = offsetX + (gx + GRID_HALF_COLS) * cellSize;
+            const py = offsetY + gy * cellSize;
+            return [px, py];
+        }
+
+        function pointerToGrid(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const px = clientX - rect.left;
+            const py = clientY - rect.top;
+
+            const rawGx = (px - offsetX) / cellSize - GRID_HALF_COLS;
+            const rawGy = (py - offsetY) / cellSize;
+
+            const clampedRawGx = Math.max(-GRID_HALF_COLS, Math.min(GRID_HALF_COLS, rawGx));
+            const clampedRawGy = Math.max(0, Math.min(GRID_ROWS, rawGy));
+
+            const snapGx = Math.max(0, Math.min(GRID_HALF_COLS, Math.round(rawGx)));
+            const snapGy = Math.max(0, Math.min(GRID_ROWS, Math.round(rawGy)));
+
+            const isRightSide =
+                rawGx >= -0.35 &&
+                rawGx <= GRID_HALF_COLS + 0.35 &&
+                rawGy >= -0.35 &&
+                rawGy <= GRID_ROWS + 0.35;
+
+            return {
+                raw: [clampedRawGx, clampedRawGy],
+                snapped: [snapGx, snapGy],
+                isRightSide
+            };
+        }
+
+        // --- CALCULS GÉOMÉTRIQUES & SYMÉTRIE AXIALE (x -> -x) ---
+        function mirrorPoint([x, y]) {
+            return [-x, y];
+        }
+
+        function mirrorStroke(stroke) {
+            if (stroke.type === 'curve') {
+                return {
+                    type: 'curve',
+                    p1: mirrorPoint(stroke.p1),
+                    p2: mirrorPoint(stroke.p2),
+                    c: mirrorPoint(stroke.c)
+                };
+            }
+            return {
+                type: 'line',
+                p1: mirrorPoint(stroke.p1),
+                p2: mirrorPoint(stroke.p2)
+            };
+        }
+
+        function getTargetRightStrokes() {
+            const level = LEVELS[state.currentLevelIndex];
+            return level.strokes.map(mirrorStroke);
+        }
+
+        /**
+         * Évalue un point [x, y] sur un segment ou une courbe de Bézier quadratique à t in [0, 1]
+         */
+        function evalStrokeAt(stroke, t) {
+            if (stroke.type === 'curve' && stroke.c) {
+                const mt = 1 - t;
+                const x = mt * mt * stroke.p1[0] + 2 * mt * t * stroke.c[0] + t * t * stroke.p2[0];
+                const y = mt * mt * stroke.p1[1] + 2 * mt * t * stroke.c[1] + t * t * stroke.p2[1];
+                return [x, y];
+            }
+            return [
+                (1 - t) * stroke.p1[0] + t * stroke.p2[0],
+                (1 - t) * stroke.p1[1] + t * stroke.p2[1]
+            ];
+        }
+
+        /**
+         * Interpolation linéaire entre deux points 2D
+         */
+        function lerpPt(a, b, t) {
+            return [
+                a[0] + (b[0] - a[0]) * t,
+                a[1] + (b[1] - a[1]) * t
+            ];
+        }
+
+        /**
+         * Subdivise un segment ou une courbe quadratique entre t0 et t1 (algorithme de De Casteljau)
+         */
+        function subdivideStroke(stroke, t0, t1) {
+            if (stroke.type !== 'curve' || !stroke.c) {
+                return {
+                    type: 'line',
+                    p1: evalStrokeAt(stroke, t0),
+                    p2: evalStrokeAt(stroke, t1)
+                };
+            }
+
+            // Découpe d'abord à t1 pour obtenir [0, t1] -> (p1, q0, r0)
+            const q0 = lerpPt(stroke.p1, stroke.c, t1);
+            const q1 = lerpPt(stroke.c, stroke.p2, t1);
+            const r0 = lerpPt(q0, q1, t1);
+
+            if (t0 <= 0.0001) {
+                return {
+                    type: 'curve',
+                    p1: [...stroke.p1],
+                    p2: r0,
+                    c: q0
+                };
+            }
+
+            // Puis découpe [0, t1] à u = t0 / t1 pour obtenir [t0, t1] -> (m0, s1, r0)
+            const u = t0 / t1;
+            const s0 = lerpPt(stroke.p1, q0, u);
+            const s1 = lerpPt(q0, r0, u);
+            const m0 = lerpPt(s0, s1, u);
+
+            return {
+                type: 'curve',
+                p1: m0,
+                p2: r0,
+                c: s1
+            };
+        }
+
+        /**
+         * Calcule la longueur approximative d'un tracé en unités de grille
+         */
+        function strokeLength(stroke) {
+            const STEPS = 20;
+            let len = 0;
+            let prev = evalStrokeAt(stroke, 0);
+            for (let i = 1; i <= STEPS; i++) {
+                const curr = evalStrokeAt(stroke, i / STEPS);
+                len += Math.hypot(curr[0] - prev[0], curr[1] - prev[1]);
+                prev = curr;
+            }
+            return len;
+        }
+
+        /**
+         * Calcule un point de contrôle quadratique à partir du geste brut de l'élève
+         */
+        function fitQuadraticControlPoint(p1, p2, trail) {
+            const midChord = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
+            if (!trail || trail.length < 3) {
+                return midChord;
+            }
+
+            const chordDx = p2[0] - p1[0];
+            const chordDy = p2[1] - p1[1];
+            const chordLen = Math.hypot(chordDx, chordDy) || 1;
+
+            let maxPerpDist = 0;
+            let apexPt = midChord;
+
+            for (const pt of trail) {
+                const vx = pt[0] - p1[0];
+                const vy = pt[1] - p1[1];
+                const perpDist = Math.abs(vx * chordDy - vy * chordDx) / chordLen;
+                if (perpDist > maxPerpDist) {
+                    maxPerpDist = perpDist;
+                    apexPt = pt;
+                }
+            }
+
+            // Pour une Bézier quadratique avec sommet à t = 0.5 : B(0.5) = 0.25*P1 + 0.5*C + 0.25*P2
+            // D'où C = 2 * B(0.5) - 0.5 * (P1 + P2)
+            return [
+                2 * apexPt[0] - midChord[0],
+                2 * apexPt[1] - midChord[1]
+            ];
+        }
+
+        /**
+         * Vérifie si deux extrémités [a1, a2] correspondent à [b1, b2] (dans un sens ou l'autre)
+         */
+        function endpointsMatch(a1, a2, b1, b2, tol = 0.25) {
+            const direct = Math.hypot(a1[0] - b1[0], a1[1] - b1[1]) <= tol &&
+                           Math.hypot(a2[0] - b2[0], a2[1] - b2[1]) <= tol;
+            const reverse = Math.hypot(a1[0] - b2[0], a1[1] - b2[1]) <= tol &&
+                            Math.hypot(a2[0] - b1[0], a2[1] - b1[1]) <= tol;
+            return direct || reverse;
+        }
+
+        /**
+         * Identifie automatiquement la courbe cible partant du point `startPt` dès que
+         * l'élève place la cible sur ce point et commence à se déplacer.
+         * Retourne la courbe orientée de `startPt` vers son point d'arrivée, ou null.
+         */
+        function detectTargetCurveFromStart(startPt, rawPt) {
+            const targets = getTargetRightStrokes();
+            const matchedIndices = new Set(
+                state.userStrokes.map(s => s.matchedIndex).filter(idx => idx !== null)
+            );
+
+            const moveDx = rawPt[0] - startPt[0];
+            const moveDy = rawPt[1] - startPt[1];
+            const moveDist = Math.hypot(moveDx, moveDy);
+
+            const candidates = [];
+            targets.forEach((target, idx) => {
+                if (target.type !== 'curve') return;
+                const isUnsolved = !matchedIndices.has(idx);
+
+                if (Math.hypot(target.p1[0] - startPt[0], target.p1[1] - startPt[1]) <= 0.25) {
+                    candidates.push({
+                        p1: [...target.p1],
+                        p2: [...target.p2],
+                        c: [...target.c],
+                        isUnsolved
+                    });
+                } else if (Math.hypot(target.p2[0] - startPt[0], target.p2[1] - startPt[1]) <= 0.25) {
+                    candidates.push({
+                        p1: [...target.p2],
+                        p2: [...target.p1],
+                        c: [...target.c],
+                        isUnsolved
+                    });
+                }
+            });
+
+            if (candidates.length === 0) return null;
+
+            // Priorité aux courbes pas encore tracées
+            const unsolvedCandidates = candidates.filter(c => c.isUnsolved);
+            const pool = unsolvedCandidates.length > 0 ? unsolvedCandidates : candidates;
+
+            // S'il n'y a qu'une seule courbe partant de ce point, on la verrouille immédiatement
+            if (pool.length === 1 && moveDist >= 0.18) {
+                return pool[0];
+            }
+
+            if (moveDist < 0.18) return null;
+
+            // Sinon, on choisit celle dont la tangente initiale correspond au déplacement de l'élève
+            let bestCandidate = null;
+            let bestCos = -Infinity;
+            for (const cand of pool) {
+                const samplePt = evalStrokeAt(cand, 0.25);
+                const tDx = samplePt[0] - cand.p1[0];
+                const tDy = samplePt[1] - cand.p1[1];
+                const tLen = Math.hypot(tDx, tDy) || 1;
+                const cosSim = (moveDx * tDx + moveDy * tDy) / (moveDist * tLen);
+                if (cosSim > 0.15 && cosSim > bestCos) {
+                    bestCos = cosSim;
+                    bestCandidate = cand;
+                }
+            }
+            return bestCandidate;
+        }
+
+        /**
+         * Calcule l'avancement t in [0, 1] du pointeur le long d'une courbe verrouillée.
+         */
+        function computeCurveProgress(curve, rawPt) {
+            const SAMPLES = 60;
+            let bestT = 0;
+            let minDist = Infinity;
+
+            for (let i = 0; i <= SAMPLES; i++) {
+                const t = i / SAMPLES;
+                const [sx, sy] = evalStrokeAt(curve, t);
+                const d = Math.hypot(rawPt[0] - sx, rawPt[1] - sy);
+                if (d < minDist) {
+                    minDist = d;
+                    bestT = t;
+                }
+            }
+
+            // Aimantation automatique sur la fin de la courbe dès que l'élève approche de l'arrivée
+            const distToEnd = Math.hypot(rawPt[0] - curve.p2[0], rawPt[1] - curve.p2[1]);
+            if (bestT >= 0.72 || distToEnd <= 1.05) {
+                return 1;
+            }
+            return bestT;
+        }
+
+        /**
+         * Ajuste automatiquement le point de contrôle d'une courbe tracée par l'élève
+         * lorsque ses extrémités correspondent à une courbe cible et que son geste
+         * passe à proximité du bon chemin symétrique.
+         * Retourne { c: [cx, cy], autoSnapped: boolean }.
+         */
+        function snapCurveToTargetIfClose(p1, p2, rawC, trail) {
+            const targets = getTargetRightStrokes();
+            const candidateDraft = { type: 'curve', p1, p2, c: rawC };
+
+            for (const target of targets) {
+                if (target.type !== 'curve') continue;
+                if (!endpointsMatch(p1, p2, target.p1, target.p2, 0.25)) continue;
+
+                // Vérifie si le sommet de la courbe tracée ou le geste passe proche de la courbe cible
+                const draftMid = evalStrokeAt(candidateDraft, 0.5);
+                const targetMid = evalStrokeAt(target, 0.5);
+                const midDist = Math.hypot(draftMid[0] - targetMid[0], draftMid[1] - targetMid[1]);
+
+                let trailMinDist = Infinity;
+                if (trail && trail.length > 0) {
+                    for (const pt of trail) {
+                        const d = Math.hypot(pt[0] - targetMid[0], pt[1] - targetMid[1]);
+                        if (d < trailMinDist) trailMinDist = d;
+                    }
+                }
+
+                if (midDist <= CURVE_SNAP_RADIUS || trailMinDist <= CURVE_SNAP_RADIUS) {
+                    return {
+                        c: [...target.c],
+                        autoSnapped: true
+                    };
+                }
+            }
+
+            return {
+                c: rawC,
+                autoSnapped: false
+            };
+        }
+
+        // --- GOMME PAR TRAIT ENTIER ---
+        function findStrokeIndexAtGridPoint(rawPt) {
+            if (state.userStrokes.length === 0) return -1;
+
+            const SAMPLES = 40;
+            let bestIdx = -1;
+            let minDist = ERASE_RADIUS;
+
+            state.userStrokes.forEach((stroke, idx) => {
+                for (let i = 0; i <= SAMPLES; i++) {
+                    const t = i / SAMPLES;
+                    const [sx, sy] = evalStrokeAt(stroke, t);
+                    const dist = Math.hypot(sx - rawPt[0], sy - rawPt[1]);
+                    if (dist <= minDist) {
+                        minDist = dist;
+                        bestIdx = idx;
+                    }
+                }
+            });
+
+            return bestIdx;
+        }
+
+        function eraseAtGridPoint(rawPt) {
+            const targetIdx = findStrokeIndexAtGridPoint(rawPt);
+            if (targetIdx === -1) return;
+
+            if (!state.eraseSnapshotSaved) {
+                pushUndoSnapshot();
+                state.eraseSnapshotSaved = true;
+            }
+            state.userStrokes.splice(targetIdx, 1);
+            validateUserStrokes();
+        }
+
+        // --- VALIDATION SYMÉTRIQUE ---
+        function strokesMatch(s1, s2) {
+            if (!endpointsMatch(s1.p1, s1.p2, s2.p1, s2.p2, 0.28)) {
+                return false;
+            }
+
+            const SAMPLES = 16;
+            let maxDirect = 0;
+            let maxReverse = 0;
+
+            for (let i = 0; i <= SAMPLES; i++) {
+                const t = i / SAMPLES;
+                const pA = evalStrokeAt(s1, t);
+                const pBDirect = evalStrokeAt(s2, t);
+                const pBReverse = evalStrokeAt(s2, 1 - t);
+
+                const dDir = Math.hypot(pA[0] - pBDirect[0], pA[1] - pBDirect[1]);
+                const dRev = Math.hypot(pA[0] - pBReverse[0], pA[1] - pBReverse[1]);
+
+                if (dDir > maxDirect) maxDirect = dDir;
+                if (dRev > maxReverse) maxReverse = dRev;
+            }
+
+            return Math.min(maxDirect, maxReverse) <= MATCH_TOLERANCE;
+        }
+
+        function validateUserStrokes() {
+            const targets = getTargetRightStrokes();
+            const wasSolved = state.levelSolved;
+
+            // Réinitialise l'état de correspondance
+            state.userStrokes.forEach(st => { st.matchedIndex = null; });
+
+            const usedUserIndices = new Set();
+            let matchedCount = 0;
+
+            targets.forEach((target, targetIdx) => {
+                let bestUserIdx = -1;
+                for (let uIdx = 0; uIdx < state.userStrokes.length; uIdx++) {
+                    if (usedUserIndices.has(uIdx)) continue;
+                    if (strokesMatch(state.userStrokes[uIdx], target)) {
+                        bestUserIdx = uIdx;
+                        break;
+                    }
+                }
+                if (bestUserIdx !== -1) {
+                    usedUserIndices.add(bestUserIdx);
+                    state.userStrokes[bestUserIdx].matchedIndex = targetIdx;
+                    matchedCount++;
+                }
+            });
+
+            const extraCount = state.userStrokes.length - matchedCount;
+            matchedCountEl.textContent = matchedCount;
+            totalCountEl.textContent = targets.length;
+
+            const isNowSolved = (matchedCount === targets.length) && (extraCount === 0);
+            state.levelSolved = isNowSolved;
+
+            if (isNowSolved) {
+                state.completedLevels.add(state.currentLevelIndex);
+                state.hintTargetIdx = null;
+
+                greenLightLamp.classList.remove('status-lamp-idle');
+                greenLightLamp.classList.add('status-lamp-green');
+
+                statusBox.classList.remove('border-slate-200', 'bg-slate-50');
+                statusBox.classList.add('border-emerald-400', 'bg-emerald-50');
+
+                statusTitle.textContent = "LUMIÈRE VERTE !";
+                statusTitle.classList.remove('text-slate-700');
+                statusTitle.classList.add('text-emerald-700');
+
+                statusSubtitle.innerHTML = `<span class="text-emerald-700 font-extrabold">Symétrie 100 % réussie !</span>`;
+
+                const level = LEVELS[state.currentLevelIndex];
+                const isLast = state.currentLevelIndex === LEVELS.length - 1;
+                victoryMessage.textContent = isLast
+                    ? `Incroyable ! Tu as réussi « ${level.name} » et terminé les 10 défis !`
+                    : `Bravo ! « ${level.name} » est parfaitement symétrique.`;
+                nextLevelBtn.querySelector('span').textContent = isLast ? "Rejouer depuis le début" : "Image suivante";
+                victoryBanner.classList.remove('hidden');
+
+                renderLevelSelector();
+
+                if (!wasSolved) {
+                    spawnVictoryParticles();
+                    playBellSound();
+                }
+            } else {
+                greenLightLamp.classList.remove('status-lamp-green');
+                greenLightLamp.classList.add('status-lamp-idle');
+
+                statusBox.classList.remove('border-emerald-400', 'bg-emerald-50');
+                statusBox.classList.add('border-slate-200', 'bg-slate-50');
+
+                statusTitle.textContent = "En cours...";
+                statusTitle.classList.remove('text-emerald-700');
+                statusTitle.classList.add('text-slate-700');
+
+                if (extraCount > 0) {
+                    statusSubtitle.innerHTML = `<span id="matchedCount">${matchedCount}</span> / <span id="totalCount">${targets.length}</span> justes · <span class="text-rose-600">${extraCount} en trop</span>`;
+                } else {
+                    statusSubtitle.innerHTML = `<span id="matchedCount">${matchedCount}</span> / <span id="totalCount">${targets.length}</span> tracés justes`;
+                }
+
+                victoryBanner.classList.add('hidden');
+            }
+        }
+
+        // --- PARTICULES DE FÉLICITATIONS ---
+        function spawnVictoryParticles() {
+            const rect = canvasWrapper.getBoundingClientRect();
+            const colors = ['#22c55e', '#10b981', '#eab308', '#3b82f6', '#ec4899', '#8b5cf6'];
+            state.particles = [];
+            for (let i = 0; i < 55; i++) {
+                state.particles.push({
+                    x: rect.width * (0.2 + Math.random() * 0.6),
+                    y: rect.height * (0.25 + Math.random() * 0.4),
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: -2 - Math.random() * 5,
+                    size: 4 + Math.random() * 5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    life: 1
+                });
+            }
+        }
+
+        // --- DESSIN DU QUADRILLAGE ET DES FIGURES ---
+        function drawStrokeOnCanvas(stroke, color, lineWidth = 4, drawEndpoints = false) {
+            const [x1, y1] = gridToPixel(stroke.p1);
+            const [x2, y2] = gridToPixel(stroke.p2);
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            if (stroke.type === 'curve' && stroke.c) {
+                const [cx, cy] = gridToPixel(stroke.c);
+                ctx.quadraticCurveTo(cx, cy, x2, y2);
+            } else {
+                ctx.lineTo(x2, y2);
+            }
+            ctx.stroke();
+
+            if (drawEndpoints) {
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(x1, y1, lineWidth * 0.95, 0, Math.PI * 2);
+                ctx.arc(x2, y2, lineWidth * 0.95, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawCanvas() {
+            const rect = canvasWrapper.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. Fond doux différenciant subtilement la zone modèle (gauche) et la zone élève (droite)
+            const [axisX, topY] = gridToPixel([0, 0]);
+            const [, bottomY] = gridToPixel([0, GRID_ROWS]);
+            const [leftX] = gridToPixel([-GRID_HALF_COLS, 0]);
+            const [rightX] = gridToPixel([GRID_HALF_COLS, 0]);
+
+            ctx.fillStyle = "#f8fafc";
+            ctx.fillRect(leftX, topY, axisX - leftX, bottomY - topY);
+
+            ctx.fillStyle = state.levelSolved ? "rgba(236, 253, 245, 0.7)" : "#ffffff";
+            ctx.fillRect(axisX, topY, rightX - axisX, bottomY - topY);
+
+            // 2. Lignes du quadrillage
+            ctx.lineWidth = 1;
+            for (let col = -GRID_HALF_COLS; col <= GRID_HALF_COLS; col++) {
+                const [px] = gridToPixel([col, 0]);
+                ctx.strokeStyle = (col === 0) ? "transparent" : "#cbd5e1";
+                ctx.beginPath();
+                ctx.moveTo(px, topY);
+                ctx.lineTo(px, bottomY);
+                ctx.stroke();
+            }
+
+            for (let row = 0; row <= GRID_ROWS; row++) {
+                const [, py] = gridToPixel([0, row]);
+                ctx.strokeStyle = "#cbd5e1";
+                ctx.beginPath();
+                ctx.moveTo(leftX, py);
+                ctx.lineTo(rightX, py);
+                ctx.stroke();
+            }
+
+            // 3. Petits points aux intersections de la moitié droite pour guider le regard
+            ctx.fillStyle = "#94a3b8";
+            for (let col = 1; col <= GRID_HALF_COLS; col++) {
+                for (let row = 0; row <= GRID_ROWS; row++) {
+                    const [px, py] = gridToPixel([col, row]);
+                    ctx.beginPath();
+                    ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // 4. Cadre extérieur de la grille
+            ctx.strokeStyle = "#94a3b8";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(leftX, topY, rightX - leftX, bottomY - topY);
+
+            // 5. AXE DE SYMÉTRIE CENTRAL (x = 0) en rouge bien visible
+            ctx.save();
+            ctx.strokeStyle = "#ef4444";
+            ctx.lineWidth = 3.5;
+            ctx.setLineDash([8, 5]);
+            ctx.beginPath();
+            ctx.moveTo(axisX, topY);
+            ctx.lineTo(axisX, bottomY);
+            ctx.stroke();
+            ctx.restore();
+
+            // 6. Décorations éventuelles sur l'axe (ex: tige de la fleur)
+            const level = LEVELS[state.currentLevelIndex];
+            if (level.axisDecor) {
+                level.axisDecor.forEach(decor => {
+                    drawStrokeOnCanvas(decor, decor.color || "#16a34a", 4.5, false);
+                });
+            }
+
+            // 7. MODÈLE DE RÉFÉRENCE SUR LA MOITIÉ GAUCHE
+            level.strokes.forEach(st => {
+                drawStrokeOnCanvas(st, "#1e1b4b", 4.2, true);
+            });
+
+            // 8. INDICE ÉVENTUEL (tracé cible clignotant en bleu ciel)
+            if (state.hintTargetIdx !== null && !state.levelSolved) {
+                const targets = getTargetRightStrokes();
+                const hintStroke = targets[state.hintTargetIdx];
+                if (hintStroke) {
+                    const pulse = 0.45 + 0.45 * Math.sin(Date.now() / 220);
+                    ctx.save();
+                    ctx.setLineDash([7, 6]);
+                    drawStrokeOnCanvas(hintStroke, `rgba(2, 132, 199, ${pulse})`, 5, false);
+                    ctx.restore();
+                }
+            }
+
+            // 8b. REPÈRES DE DÉPART DE COURBE (lorsque l'outil Courbe est actif)
+            if (state.currentTool === 'curve' && !state.levelSolved && !state.isDrawing) {
+                const targets = getTargetRightStrokes();
+                const matchedIndices = new Set(
+                    state.userStrokes.map(s => s.matchedIndex).filter(idx => idx !== null)
+                );
+                const curveAnchors = new Set();
+                targets.forEach((t, idx) => {
+                    if (t.type === 'curve' && !matchedIndices.has(idx)) {
+                        curveAnchors.add(t.p1.join(','));
+                        curveAnchors.add(t.p2.join(','));
+                    }
+                });
+                const anchorPulse = 0.45 + 0.35 * Math.sin(Date.now() / 260);
+                for (const key of curveAnchors) {
+                    const [ax, ay] = key.split(',').map(Number);
+                    const [px, py] = gridToPixel([ax, ay]);
+                    ctx.save();
+                    ctx.strokeStyle = `rgba(245, 158, 11, ${anchorPulse})`;
+                    ctx.lineWidth = 2.4;
+                    ctx.beginPath();
+                    ctx.arc(px, py, 9.5, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            // 9. TRACÉS DE L'ÉLÈVE sur la moitié droite
+            const hoveredEraseIdx = (state.currentTool === 'erase' && state.eraserGridPt)
+                ? findStrokeIndexAtGridPoint(state.eraserGridPt)
+                : -1;
+
+            state.userStrokes.forEach((st, idx) => {
+                if (idx === hoveredEraseIdx) {
+                    drawStrokeOnCanvas(st, "rgba(244, 63, 94, 0.32)", 11, true);
+                }
+
+                let strokeColor = "#2563eb"; // Bleu royal par défaut
+                if (idx === hoveredEraseIdx) {
+                    strokeColor = "#e11d48"; // Rouge vif pour indiquer le trait entier qui sera effacé
+                } else if (st.matchedIndex !== null) {
+                    strokeColor = state.levelSolved ? "#16a34a" : "#059669"; // Vert émeraude quand juste !
+                }
+
+                drawStrokeOnCanvas(st, strokeColor, 4.2, true);
+            });
+
+            // 10. PRÉVISUALISATION DU TRACÉ EN COURS
+            if (state.isDrawing && state.startGridPt && state.currentGridPt) {
+                // Si une courbe cible est verrouillée, affiche le rail fantôme complet + la progression exacte
+                if (state.currentTool === 'curve' && state.lockedCurveGuide) {
+                    const guide = state.lockedCurveGuide;
+                    ctx.save();
+                    ctx.setLineDash([5, 5]);
+                    drawStrokeOnCanvas(guide, "rgba(16, 185, 129, 0.35)", 3.2, false);
+                    ctx.restore();
+
+                    if (guide.progress > 0.04) {
+                        const partialCurve = guide.progress >= 0.99
+                            ? { type: 'curve', p1: guide.p1, p2: guide.p2, c: guide.c }
+                            : subdivideStroke(guide, 0, guide.progress);
+                        drawStrokeOnCanvas(partialCurve, "#10b981", 4.8, true);
+                    }
+                } else {
+                    const previewStroke = buildCurrentPreviewStroke();
+                    if (previewStroke) {
+                        ctx.save();
+                        if (previewStroke.autoSnapped) {
+                            // La courbe s'est ajustée automatiquement sur le bon tracé !
+                            ctx.setLineDash([]);
+                            drawStrokeOnCanvas(previewStroke, "#10b981", 4.6, true);
+                        } else {
+                            ctx.setLineDash([6, 4]);
+                            const previewColor = state.currentTool === 'curve' ? "#d97706" : "#4f46e5";
+                            drawStrokeOnCanvas(previewStroke, previewColor, 3.8, true);
+                        }
+                        ctx.restore();
+                    }
+                }
+            }
+
+            // 11. CURSEUR D'AIMANTATION OU GOMME DE PRÉCISION
+            if (state.currentTool === 'erase' && state.eraserGridPt) {
+                const [ex, ey] = gridToPixel(state.eraserGridPt);
+                const radiusPx = ERASE_RADIUS * cellSize;
+                ctx.save();
+                ctx.fillStyle = state.isErasing ? "rgba(244, 63, 94, 0.25)" : "rgba(244, 63, 94, 0.12)";
+                ctx.strokeStyle = "#e11d48";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(ex, ey, radiusPx, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            } else if (state.hoverGridPt && state.currentTool !== 'erase') {
+                const [hx, hy] = gridToPixel(state.hoverGridPt);
+                ctx.save();
+                ctx.fillStyle = state.currentTool === 'curve' ? "rgba(245, 158, 11, 0.25)" : "rgba(79, 70, 229, 0.22)";
+                ctx.strokeStyle = state.currentTool === 'curve' ? "#d97706" : "#4f46e5";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(hx, hy, 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 12. PARTICULES FESTIVES DE RÉUSSITE
+            if (state.particles.length > 0) {
+                for (let i = state.particles.length - 1; i >= 0; i--) {
+                    const p = state.particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.18; // gravité douce
+                    p.life -= 0.015;
+
+                    if (p.life <= 0) {
+                        state.particles.splice(i, 1);
+                        continue;
+                    }
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.life);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+        }
+
+        function renderLoop() {
+            drawCanvas();
+            state.animFrameId = requestAnimationFrame(renderLoop);
+        }
+
+        // --- CONSTRUCTION DU TRACÉ COURANT ---
+        function buildCurrentPreviewStroke() {
+            if (!state.startGridPt || !state.currentGridPt) return null;
+
+            // Si la courbe est verrouillée sur la trajectoire cible dès le départ
+            if (state.currentTool === 'curve' && state.lockedCurveGuide) {
+                const guide = state.lockedCurveGuide;
+                if (guide.progress >= 0.35) {
+                    return {
+                        type: 'curve',
+                        p1: [...guide.p1],
+                        p2: [...guide.p2],
+                        c: [...guide.c],
+                        autoSnapped: true
+                    };
+                }
+                return null;
+            }
+
+            const [x1, y1] = state.startGridPt;
+            const [x2, y2] = state.currentGridPt;
+            if (x1 === x2 && y1 === y2) return null;
+
+            if (state.currentTool === 'curve') {
+                const rawC = fitQuadraticControlPoint(state.startGridPt, state.currentGridPt, state.rawPointerTrail);
+                const { c, autoSnapped } = snapCurveToTargetIfClose([x1, y1], [x2, y2], rawC, state.rawPointerTrail);
+                return {
+                    type: 'curve',
+                    p1: [x1, y1],
+                    p2: [x2, y2],
+                    c,
+                    autoSnapped
+                };
+            }
+            return {
+                type: 'line',
+                p1: [x1, y1],
+                p2: [x2, y2],
+                autoSnapped: false
+            };
+        }
+
+        // --- GESTION DES ÉVÉNEMENTS POINTEUR (SOURIS & TACTILE UNIFIÉS) ---
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            ensureAudioReady();
+            canvas.setPointerCapture(e.pointerId);
+
+            const { raw, snapped, isRightSide } = pointerToGrid(e.clientX, e.clientY);
+
+            if (state.currentTool === 'erase') {
+                state.isErasing = true;
+                state.eraseSnapshotSaved = false;
+                state.eraserGridPt = raw;
+                eraseAtGridPoint(raw);
+                return;
+            }
+
+            if (!isRightSide) return;
+
+            state.isDrawing = true;
+            state.startGridPt = snapped;
+            state.currentGridPt = snapped;
+            state.rawPointerPt = raw;
+            state.rawPointerTrail = [raw];
+            state.lockedCurveGuide = null;
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            const { raw, snapped, isRightSide } = pointerToGrid(e.clientX, e.clientY);
+
+            if (state.currentTool === 'erase') {
+                state.hoverGridPt = null;
+                state.eraserGridPt = raw;
+                canvas.style.cursor = 'none';
+                if (state.isErasing) {
+                    eraseAtGridPoint(raw);
+                }
+                return;
+            }
+
+            state.eraserGridPt = null;
+            canvas.style.cursor = 'crosshair';
+            state.hoverGridPt = isRightSide ? snapped : null;
+
+            if (state.isDrawing) {
+                state.currentGridPt = snapped;
+                state.rawPointerPt = raw;
+                state.rawPointerTrail.push(raw);
+
+                // Verrouillage automatique immédiat dès que l'élève commence à déplacer la cible sur une courbe
+                if (state.currentTool === 'curve' && state.startGridPt) {
+                    if (!state.lockedCurveGuide) {
+                        const detected = detectTargetCurveFromStart(state.startGridPt, raw);
+                        if (detected) {
+                            state.lockedCurveGuide = {
+                                ...detected,
+                                progress: computeCurveProgress(detected, raw)
+                            };
+                        }
+                    } else {
+                        state.lockedCurveGuide.progress = computeCurveProgress(state.lockedCurveGuide, raw);
+                    }
+                }
+            }
+        });
+
+        canvas.addEventListener('pointerup', (e) => {
+            try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+            if (state.isErasing) {
+                state.isErasing = false;
+                state.eraseSnapshotSaved = false;
+                return;
+            }
+
+            if (!state.isDrawing) return;
+
+            const stroke = buildCurrentPreviewStroke();
+            state.isDrawing = false;
+            state.startGridPt = null;
+            state.currentGridPt = null;
+            state.rawPointerPt = null;
+            state.rawPointerTrail = [];
+            state.lockedCurveGuide = null;
+
+            if (stroke) {
+                // Évite d'ajouter deux fois exactement le même tracé
+                const alreadyExists = state.userStrokes.some(existing => strokesMatch(existing, stroke));
+                if (!alreadyExists) {
+                    pushUndoSnapshot();
+                    const { autoSnapped, ...cleanStroke } = stroke;
+                    state.userStrokes.push({
+                        ...cleanStroke,
+                        matchedIndex: null
+                    });
+                    validateUserStrokes();
+                }
+            }
+        });
+
+        canvas.addEventListener('pointerleave', () => {
+            state.hoverGridPt = null;
+            state.eraserGridPt = null;
+            state.isErasing = false;
+            state.eraseSnapshotSaved = false;
+        });
+
+        // --- CONTRÔLES DE L'INTERFACE & OUTILS ---
+        function setTool(tool) {
+            state.currentTool = tool;
+            state.isDrawing = false;
+            state.isErasing = false;
+            state.eraserGridPt = null;
+            state.lockedCurveGuide = null;
+            canvas.style.cursor = tool === 'erase' ? 'none' : 'crosshair';
+
+            const activeClasses = ['border-indigo-600', 'bg-indigo-600', 'text-white'];
+            const inactiveClasses = ['border-slate-200', 'bg-slate-50', 'text-slate-700'];
+
+            [
+                { btn: toolLineBtn, id: 'line' },
+                { btn: toolCurveBtn, id: 'curve' },
+                { btn: toolEraseBtn, id: 'erase' }
+            ].forEach(({ btn, id }) => {
+                const isSelected = id === tool;
+                if (isSelected) {
+                    btn.classList.remove(...inactiveClasses);
+                    btn.classList.add(...activeClasses);
+                    btn.querySelectorAll('svg, div').forEach(el => el.classList.remove('text-slate-500', 'text-amber-500', 'text-rose-500'));
+                } else {
+                    btn.classList.remove(...activeClasses);
+                    btn.classList.add(...inactiveClasses);
+                    if (id === 'curve') btn.querySelector('svg').classList.add('text-amber-500');
+                    if (id === 'erase') btn.querySelector('svg').classList.add('text-rose-500');
+                    const sub = btn.querySelector('div > div:nth-child(2)');
+                    if (sub) sub.classList.add('text-slate-500');
+                }
+            });
+
+            if (tool === 'line') {
+                helperTip.innerHTML = 'Outil <strong>Trait droit</strong> : appuie sur un nœud du quadrillage et glisse jusqu’au point d’arrivée.';
+            } else if (tool === 'curve') {
+                helperTip.innerHTML = 'Outil <strong>Courbe</strong> : place la cible sur un point doré et commence à glisser — la trajectoire parfaite se trace automatiquement !';
+            } else {
+                helperTip.innerHTML = 'Outil <strong>Gomme</strong> : touche ou glisse sur un trait (droit ou courbe) pour l’effacer en entier et le refaire.';
+            }
+        }
+
+        function pushUndoSnapshot() {
+            const snapshot = state.userStrokes.map(s => ({
+                type: s.type,
+                p1: [...s.p1],
+                p2: [...s.p2],
+                ...(s.c ? { c: [...s.c] } : {}),
+                matchedIndex: s.matchedIndex
+            }));
+            state.history.push(snapshot);
+            if (state.history.length > 40) state.history.shift();
+        }
+
+        function undoLastAction() {
+            if (state.history.length === 0) return;
+            state.userStrokes = state.history.pop();
+            validateUserStrokes();
+        }
+
+        function showHint() {
+            if (state.levelSolved) return;
+            const targets = getTargetRightStrokes();
+            const matchedSet = new Set(
+                state.userStrokes.map(s => s.matchedIndex).filter(idx => idx !== null)
+            );
+            for (let i = 0; i < targets.length; i++) {
+                if (!matchedSet.has(i)) {
+                    state.hintTargetIdx = i;
+                    setTimeout(() => {
+                        if (state.hintTargetIdx === i) {
+                            state.hintTargetIdx = null;
+                        }
+                    }, 3500);
+                    break;
+                }
+            }
+        }
+
+        function renderLevelSelector() {
+            completedLevelsBadge.textContent = state.completedLevels.size;
+            const currentLvl = LEVELS[state.currentLevelIndex];
+            currentLevelTitleBadge.textContent = `${currentLvl.id}. ${currentLvl.name}`;
+
+            levelSelector.innerHTML = '';
+            LEVELS.forEach((lvl, idx) => {
+                const isCurrent = idx === state.currentLevelIndex;
+                const isDone = state.completedLevels.has(idx);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = [
+                    'px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 shrink-0 border-2 transition',
+                    isCurrent
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
+                        : isDone
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                ].join(' ');
+
+                btn.innerHTML = `
+                    <span>${lvl.emoji}</span>
+                    <span>${lvl.id}</span>
+                    ${isDone ? '<span class="text-[10px]">✓</span>' : ''}
+                `;
+                btn.title = `${lvl.id}. ${lvl.name}`;
+                btn.addEventListener('click', () => loadLevel(idx));
+                levelSelector.appendChild(btn);
+            });
+        }
+
+        function loadLevel(index) {
+            state.currentLevelIndex = index;
+            state.userStrokes = [];
+            state.history = [];
+            state.isDrawing = false;
+            state.isErasing = false;
+            state.startGridPt = null;
+            state.currentGridPt = null;
+            state.rawPointerPt = null;
+            state.lockedCurveGuide = null;
+            state.eraserGridPt = null;
+            state.hintTargetIdx = null;
+            state.levelSolved = false;
+            state.particles = [];
+
+            resetConfirmBox.classList.add('hidden');
+            resetAskBtn.classList.remove('hidden');
+
+            renderLevelSelector();
+            validateUserStrokes();
+        }
+
+        // --- ÉCOUTEURS D'ÉVÉNEMENTS DES BOUTONS ---
+        toolLineBtn.addEventListener('click', () => setTool('line'));
+        toolCurveBtn.addEventListener('click', () => setTool('curve'));
+        toolEraseBtn.addEventListener('click', () => setTool('erase'));
+
+        undoBtn.addEventListener('click', undoLastAction);
+        hintBtn.addEventListener('click', showHint);
+
+        nextLevelBtn.addEventListener('click', () => {
+            const nextIdx = (state.currentLevelIndex + 1) % LEVELS.length;
+            loadLevel(nextIdx);
+        });
+
+        soundToggleBtn.addEventListener('click', () => {
+            state.soundEnabled = !state.soundEnabled;
+            soundLabel.textContent = state.soundEnabled ? "Son" : "Muet";
+            soundToggleBtn.classList.toggle('opacity-50', !state.soundEnabled);
+            if (state.soundEnabled) {
+                ensureAudioReady();
+            }
+        });
+
+        resetAskBtn.addEventListener('click', () => {
+            resetAskBtn.classList.add('hidden');
+            resetConfirmBox.classList.remove('hidden');
+        });
+
+        resetNoBtn.addEventListener('click', () => {
+            resetConfirmBox.classList.add('hidden');
+            resetAskBtn.classList.remove('hidden');
+        });
+
+        resetYesBtn.addEventListener('click', () => {
+            resetConfirmBox.classList.add('hidden');
+            resetAskBtn.classList.remove('hidden');
+            loadLevel(state.currentLevelIndex);
+        });
+
+        // Raccourci clavier Ctrl+Z / Cmd+Z pour annuler
+        window.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                undoLastAction();
+            }
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- INITIALISATION AU CHARGEMENT ---
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            setTool('line');
+            loadLevel(0);
+            renderLoop();
+        });
+    </script>
+</body>
+</html>
